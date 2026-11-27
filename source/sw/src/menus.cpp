@@ -23,6 +23,9 @@ Original Source: 1997 - Frank Maddin and Jim Norwood
 Prepared for public release: 03/28/2005 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
+#ifdef __PPU__
+#include "ps3_musicpack.h"
+#endif
 #include "build.h"
 #include "osd.h"
 
@@ -215,6 +218,9 @@ MenuItem sound_i[] =
     {DefButton(btn_flipstereo, 0, "Flip Stereo"), OPT_XS,     OPT_LINE(6), 1, m_defshade, 0, NULL, MNU_FxCheck, NULL},
 #endif
     //{DefButton(btn_playcd, 0, "Play CD"), OPT_XS,         OPT_LINE(7), 1, m_defshade, 0, NULL, NULL, NULL},
+#ifdef __PPU__
+    {DefButton(btn_ps3_musicpack, 0, "Music Pack"), OPT_XS,   OPT_LINE(7), 1, m_defshade, 0, NULL, MNU_MusicCheck, NULL},
+#endif
     {DefNone}
 };
 
@@ -2283,6 +2289,7 @@ MNU_InitMenus(void)
 #ifdef __PPU__
     slidersettings[sldr_ps3screenfit] = (clamp(vid_ps3_screenfit, 70, 100) - 70) / 2;
     buttonsettings[btn_ps3_texfilter] = (gltexfiltermode != TEXFILTER_OFF);
+    buttonsettings[btn_ps3_musicpack] = (ps3_musicpack_on != 0);
 #endif
     slidersettings[sldr_bordertile] = gs.BorderTile;
     slidersettings[sldr_fov] = (gs.FOV - MinFOV) / IncFOV;
@@ -3605,6 +3612,18 @@ MNU_DoButton(MenuItem_p item, SWBOOL draw)
             gltexfiltermode = state ? TEXFILTER_ON : TEXFILTER_OFF;
             gltexinvalidatetype(INVALIDATE_ART);
             gltexapplyprops();
+            break;
+        case btn_ps3_musicpack:
+            // the song again: from the pack or as MIDI
+            state = buttonsettings[item->button];
+            ps3_musicpack_on = state;
+            PS3_MusicPack_Rescan();   // packs copied in meanwhile
+            if (gs.MusicOn)
+            {
+                SWBOOL const bak = DemoMode;
+                PlaySong(LevelSong, RedBookSong[Level], TRUE, TRUE);
+                DemoMode = bak;
+            }
             break;
         case btn_joyaxisinvert:
             state = buttonsettings[item->button];

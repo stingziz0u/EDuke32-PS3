@@ -23,6 +23,9 @@ Original Source: 1997 - Frank Maddin and Jim Norwood
 Prepared for public release: 03/28/2005 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
+#ifdef __PPU__
+#include "ps3_musicpack.h"
+#endif
 #include "build.h"
 #include "baselayer.h"
 #include "osd.h"
@@ -761,6 +764,9 @@ int32_t CONFIG_ReadSetup(void)
     SCRIPT_GetNumber(scripthandle, "Sound Setup", "MusicDevice",&MusicDevice);
     SCRIPT_GetNumber(scripthandle, "Sound Setup", "FXVolume",&dummy);
     gs.SoundVolume = dummy;
+#ifdef __PPU__
+    SCRIPT_GetNumber(scripthandle, "Sound Setup", "PS3MusicPack", &ps3_musicpack_on);
+#endif
     SCRIPT_GetNumber(scripthandle, "Sound Setup", "MusicVolume",&dummy);
     gs.MusicVolume = dummy;
 
@@ -864,6 +870,9 @@ void CONFIG_WriteSetup(void)
     SCRIPT_PutNumber(scripthandle, "Sound Setup", "MixRate", MixRate, FALSE, FALSE);
     SCRIPT_PutNumber(scripthandle, "Sound Setup", "FXVolume",gs.SoundVolume,FALSE,FALSE);
     SCRIPT_PutNumber(scripthandle, "Sound Setup", "MusicVolume",gs.MusicVolume,FALSE,FALSE);
+#ifdef __PPU__
+    SCRIPT_PutNumber(scripthandle, "Sound Setup", "PS3MusicPack", ps3_musicpack_on, FALSE, FALSE);
+#endif
     dummy = gs.FlipStereo;
     SCRIPT_PutNumber(scripthandle, "Sound Setup", "ReverseStereo",dummy,FALSE,FALSE);
     SCRIPT_PutString(scripthandle, "Sound Setup", "WaveformTrackName", gs.WaveformTrackName);

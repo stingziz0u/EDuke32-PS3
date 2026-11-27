@@ -218,6 +218,7 @@ typedef enum
     btn_interpolate_so,
     btn_ps3_texfilter,  // PS3: Polymost's texture filter (GLTextureMode)
     btn_joyaxisinvert,  // the axis on the Sticks page, inverted
+    btn_ps3_musicpack,  // PS3: the songs of a music pack instead of the MIDI
     btn_max
 } BTNType;
 

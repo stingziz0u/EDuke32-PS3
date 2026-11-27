@@ -20,6 +20,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 //-------------------------------------------------------------------------
 
+#ifdef __PPU__
+#include "ps3_musicpack.h"
+#endif
 #include "menus.h"
 
 #include "al_midi.h"
@@ -1380,6 +1383,10 @@ static char const *MEOSN_SOUND_PS3SYNTH[] = { "Original", "SoundFont" };
 static MenuOptionSet_t MEOS_SOUND_PS3SYNTH = MAKE_MENUOPTIONSET( MEOSN_SOUND_PS3SYNTH, NULL, 0x2 );
 static MenuOption_t MEO_SOUND_PS3SYNTH = MAKE_MENUOPTION( &MF_Redfont, &MEOS_SOUND_PS3SYNTH, &ps3musicsynth );
 static MenuEntry_t ME_SOUND_PS3SYNTH = MAKE_MENUENTRY( "Music synth:", &MF_Redfont, &MEF_BigOptionsRt, &MEO_SOUND_PS3SYNTH, Option );
+// PS3: the songs of a music pack (USRDIR/music-packs, ps3_musicpack.c)
+// instead of the MIDI, where the pack has them
+static MenuOption_t MEO_SOUND_PS3PACK = MAKE_MENUOPTION( &MF_Redfont, &MEOS_OffOn, &ps3_musicpack_on );
+static MenuEntry_t ME_SOUND_PS3PACK = MAKE_MENUENTRY( "Music pack:", &MF_Redfont, &MEF_BigOptionsRt, &MEO_SOUND_PS3PACK, Option );
 #endif
 
 static MenuLink_t MEO_SOUND_DEVSETUP = { MENU_SOUND_DEVSETUP, MA_Advance, };
@@ -1400,6 +1407,7 @@ static MenuEntry_t *MEL_SOUND[] = {
     &ME_SOUND_VOLUME_MUSIC,
 #ifdef __PPU__
     &ME_SOUND_PS3SYNTH,
+    &ME_SOUND_PS3PACK,
 #endif
     &ME_SOUND_DUKETALK,
 #ifndef EDUKE32_RETAIL_MENU
@@ -4357,6 +4365,13 @@ static void Menu_EntryOptionDidModify(MenuEntry_t *entry)
 
         musicdevice   = ud.config.MusicDevice;
         ps3musicsynth = (ud.config.MusicDevice == ASS_SF2);
+        return;
+    }
+
+    if (entry == &ME_SOUND_PS3PACK)
+    {
+        PS3_MusicPack_Rescan();   // packs copied in meanwhile
+        S_RestartMusic();
         return;
     }
 #endif

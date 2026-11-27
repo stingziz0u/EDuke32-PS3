@@ -23,6 +23,9 @@ Original Source: 1997 - Frank Maddin and Jim Norwood
 Prepared for public release: 03/28/2005 - Charlie Wiederhold, 3D Realms
 */
 //-------------------------------------------------------------------------
+#ifdef __PPU__
+#include "ps3_musicpack.h"
+#endif
 #include "compat.h"
 #include "build.h"
 #include "cache1d.h"
@@ -488,6 +491,31 @@ PlaySong(char *song_file_name, int cdaudio_track, SWBOOL loop, SWBOOL restart)
 
     StopSong();
 
+#ifdef __PPU__
+    // PS3: the song from a music pack, when one has it (ps3_musicpack.c),
+    // before the CD tracks and the MIDI; streamed, never loaded whole
+    {
+        int rate;
+
+        if (song_file_name && PS3_MusicPack_Open(song_file_name, &rate))
+        {
+            SongVoice = FX_StartDemandFeedPlayback(PS3_MusicPack_Feed, 16, 2, rate, 0, gs.MusicVolume, gs.MusicVolume,
+                                                   gs.MusicVolume, FX_MUSIC_PRIORITY, fix16_one, MUSIC_ID, nullptr);
+            if (SongVoice > FX_Ok)
+            {
+                SongType = SongTypeWave;
+                SongTrack = 0;
+                Xfree(SongName);
+                SongName = Xstrdup(song_file_name);
+                return TRUE;
+            }
+
+            SongVoice = 0;
+            PS3_MusicPack_Close();
+        }
+    }
+#endif
+
     if (!SW_SHAREWARE)
     {
         if (cdaudio_track >= 0)
@@ -589,6 +617,9 @@ StopSong(void)
     {
         MUSIC_StopSong();
     }
+#ifdef __PPU__
+    PS3_MusicPack_Close();   // after its voice
+#endif
     SongType = SongTypeNone;
 
     DO_FREE_AND_NULL(SongName);

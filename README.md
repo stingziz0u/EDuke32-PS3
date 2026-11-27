@@ -56,7 +56,10 @@ data, and mods.
 - **Audio**: 48000 Hz on the PS3's audio port. Duke's MIDI music through
   the OPL3 emulation or a **SoundFont** (`.sf2`), synthesized on an SPU so
   it costs the game nothing. Shadow Warrior's CD soundtrack as OGG or FLAC
-  files.
+  files. **Music packs** for both games: recordings of the soundtrack (like
+  the SC-55 ones of [sc55.duke4.net](https://sc55.duke4.net/games.php)) in
+  OGG, FLAC or MP3, with seamless loops, streamed from the disk so even the
+  1 GB FLAC pack plays (see [Music packs](#music-packs)).
 - **Input**: DualShock 3 for movement, look and every action, all
   rebindable from the in-game menus, plus an optional **lock-on** (unbound
   by default). The PC-only settings (keyboard, mouse, display mode) are
@@ -118,6 +121,28 @@ SHADOWPS3/USRDIR/music/track02.ogg     <- optional, the CD soundtrack:
 The GOG release (Shadow Warrior Classic Redux) has all of these: `SW.GRP`,
 the add-ons, and the soundtrack in its own `music` folder, whose files go
 in `music/` as they are.
+
+### Music packs
+
+Both packages create a `music-packs/` folder in their `USRDIR`. Unzip a
+pack into it as it comes, straight in or in a folder of its own (one per
+pack: `music-packs/duke3d-ogg/`, `music-packs/nwinter/`...). A folder used
+by both games is also read: `/dev_hdd0/data/eduke32/music/`, the same way.
+
+```
+DUKE3DPS3/USRDIR/music-packs/duke3d/grabbag.ogg   <- duke3d_sc55.zip (OGG),
+...                                                  duke3d_flac_v4.zip or duke3d_mp3_v4.zip
+DUKE3DPS3/USRDIR/music-packs/nwinter/nw1.ogg      <- nw-caribbean_sc55.zip, for the add-ons
+SHADOWPS3/USRDIR/music-packs/sw/e1l01.ogg         <- sw_sc55.zip, sw_flac.zip or sw_mp3.zip
+```
+
+A song is found by the name of the MIDI it replaces (`grabbag.mid` ->
+`grabbag.ogg`, `.flac` or `.mp3`); a song no pack has plays as MIDI, with
+the synth chosen. Options -> Sound Setup -> **Music pack** (Duke) or
+Options -> Sound -> **Music Pack** (Shadow Warrior) turns them on (the
+default) or off. OGG and FLAC loop where their loop tags say; MP3 has none
+and starts over. Songs are read from the disk as they play, never loaded
+whole: about 400 KB of memory whatever the pack.
 
 ## Building from source
 
@@ -219,6 +244,8 @@ scale (1.00 by default), dead zone and saturation, and **Invert** flips it
   Warrior.
 - Bernhard Schelling's TinySoundFont, the SoundFont synthesizer EDuke32
   uses (and this port runs on an SPU).
+- Sean Barrett's stb_vorbis, David Reid's dr_flac and lieff's minimp3, the
+  decoders of the music packs.
 
 ## License
 

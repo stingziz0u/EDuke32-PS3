@@ -20,6 +20,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 //-------------------------------------------------------------------------
 
+#ifdef __PPU__
+#include "ps3_musicpack.h"
+#endif
 #include "osdcmds.h"
 
 #include "cheats.h"
@@ -1704,6 +1707,9 @@ int32_t registerosdcommands(void)
         { "in_rumble", "game controller rumble support" CVAR_BOOL_OPTSTR, (void*)&ud.config.controllerRumble, CVAR_BOOL, 0, 1 },
         { "mus_enabled", "music subsystem" CVAR_BOOL_OPTSTR, (void *)&ud.config.MusicToggle, CVAR_BOOL|CVAR_FUNCPTR, 0, 1 },
         { "mus_device", "music device", (void*)& ud.config.MusicDevice, CVAR_INT|CVAR_FUNCPTR, 0, ASS_NumSoundCards },
+#ifdef __PPU__
+        { "mus_ps3pack", "music packs (USRDIR/music-packs) instead of the MIDI" CVAR_BOOL_OPTSTR, (void *)&ps3_musicpack_on, CVAR_BOOL, 0, 1 },
+#endif
         { "mus_volume", "controls music volume", (void *)&ud.config.MusicVolume, CVAR_INT|CVAR_FUNCPTR, 0, 255 },
 
         { "osdhightile", "use content pack assets for console text if available" CVAR_BOOL_OPTSTR, (void *)&osdhightile, CVAR_BOOL, 0, 1 },

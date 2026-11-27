@@ -24,6 +24,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "al_midi.h"
 #include "compat.h"
 #include "duke3d.h"
+#ifdef __PPU__
+#include "ps3_musicpack.h"
+#endif
 #include "renderlayer.h"  // for win_gethwnd()
 #include "vfs.h"
 #include "music.h"
@@ -275,6 +278,32 @@ static int S_PlayMusic(const char *fn)
     if (fn == NULL)
         return 1;
 
+#ifdef __PPU__
+    // PS3: the song from a music pack, when one has it (ps3_musicpack.c):
+    // streamed from its file, never loaded whole
+    {
+        int rate;
+
+        if (PS3_MusicPack_Has(fn))
+            S_StopMusic();   // the playing song's voice before the stream it reads
+
+        if (PS3_MusicPack_Has(fn) && PS3_MusicPack_Open(fn, &rate))
+        {
+            int const voice = FX_StartDemandFeedPlayback(PS3_MusicPack_Feed, 16, 2, rate, 0, ud.config.MusicVolume,
+                                                         ud.config.MusicVolume, ud.config.MusicVolume,
+                                                         FX_MUSIC_PRIORITY, fix16_one, MUSIC_ID, nullptr);
+            if (voice > FX_Ok)
+            {
+                MusicVoice      = voice;
+                MusicIsWaveform = 1;
+                return 0;
+            }
+
+            PS3_MusicPack_Close();
+        }
+    }
+#endif
+
     buildvfs_kfd fp = S_OpenAudio(fn, 0, 1);
     if (/*EDUKE32_PREDICT_FALSE*/(fp == buildvfs_kfd_invalid))
     {
@@ -446,6 +475,10 @@ void S_StopMusic(void)
         MusicVoice = -1;
         MusicIsWaveform = 0;
     }
+
+#ifdef __PPU__
+    PS3_MusicPack_Close();   // after its voice
+#endif
 
     MUSIC_StopSong();
 
