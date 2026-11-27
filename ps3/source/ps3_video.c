@@ -81,6 +81,7 @@ LogMemory(void)
 			(unsigned)(mi.arena / 1024), (unsigned)(mi.uordblks / 1024),
 			(unsigned)(mi.fordblks / 1024), (unsigned)(um.available / 1024),
 			(unsigned)(um.total / 1024));
+	PS3_LogFsStats();
 }
 
 

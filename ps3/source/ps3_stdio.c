@@ -264,7 +264,7 @@ FixPath(const char *path, char *out, size_t size)
 /* folders read are kept (a few), forgotten when anything is written. */
 /* ---------------------------------------------------------------- */
 
-#define CI_DIRS 8
+#define CI_DIRS 16
 
 typedef struct
 {
@@ -275,6 +275,10 @@ typedef struct
 
 static ci_dir_t ci_dirs[CI_DIRS];
 static unsigned ci_clock;
+
+/* Lookups answered from the folder lists (no trip to the drive), the ones
+   that went to the drive, and the folders read (patch 45). */
+static unsigned fs_listed, fs_asked, fs_dirs;
 
 static void
 CI_Forget(void)
@@ -319,6 +323,8 @@ CI_List(const char *dir)
 		return NULL;
 	}
 
+	fs_dirs++;
+
 	if (!(names = malloc(cap)))
 	{
 		closedir(d);
@@ -357,10 +363,20 @@ CI_List(const char *dir)
 	return names;
 }
 
-/* p (absolute, FixPath's): the name on disk of what it names in another
-   case. 1 if found (p changed), 0 if not (p as it was). */
+/* p (absolute, FixPath's), looked up in the folder lists:
+     1  there as written
+     2  there in another case (p changed to the name on disk)
+     0  not there in any case: no need to ask the drive
+    -1  can't tell (not under a drive, a folder that can't be read)
+   Patch 45: EDuke32 looks for a file in every search folder, loose files first,
+   under three spellings, and for a sound also for .ogg/.flac versions
+   of it in music/, before taking it from the GRP: some hundred stat() of files that don't
+   exist the first time each sound plays, each one a trip to the HDD. The
+   game stood still for a moment (the first kick, the first medkit...).
+   Read once, the folder lists answer those. They are forgotten when the
+   engine writes anything (CI_Forget). */
 static int
-CI_Fix(char *p, size_t size)
+CI_Lookup(char *p, size_t size)
 {
 	char out[1024];
 	const char *s = p;
@@ -370,13 +386,13 @@ CI_Fix(char *p, size_t size)
 	/* only under the HDD and the USB drives: /dev_hdd0/..., /dev_usb000/... */
 	if (strncmp(p, "/dev_hdd0/", 10) && strncmp(p, "/dev_usb", 8))
 	{
-		return 0;
+		return -1;
 	}
 
 	/* the device itself as it is */
 	if (!(s = strchr(p + 1, '/')))
 	{
-		return 0;
+		return -1;
 	}
 
 	o = (size_t)(s - p);
@@ -395,59 +411,102 @@ CI_Fix(char *p, size_t size)
 			end = comp + len;
 		}
 
-		if (o + 1 + len + 1 > sizeof(out))
+		/* "." and ".." are not in the lists: let the drive answer */
+		if (len == 0 || (comp[0] == '.' && (len == 1 || (len == 2 && comp[1] == '.'))) ||
+			o + 1 + len + 1 > sizeof(out))
 		{
-			return 0;
+			return -1;
 		}
 
-		names = CI_List(out);
-
-		if (names)
+		if (!(names = CI_List(out)))
 		{
-			for (n = names; *n; n += strlen(n) + 1)
+			return -1;
+		}
+
+		for (n = names; *n; n += strlen(n) + 1)
+		{
+			if (strlen(n) != len)
 			{
-				if (strlen(n) != len)
-				{
-					continue;
-				}
-
-				if (!strncmp(n, comp, len))
-				{
-					match = n;   /* as asked */
-					break;
-				}
-
-				if (!match && !strncasecmp(n, comp, len))
-				{
-					match = n;
-				}
+				continue;
 			}
 
-			if (!match)
+			if (!strncmp(n, comp, len))
 			{
-				return 0;   /* not there in any case */
+				match = n;   /* as asked */
+				break;
 			}
 
-			if (strncmp(match, comp, len))
+			if (!match && !strncasecmp(n, comp, len))
 			{
-				changed = 1;
+				match = n;
 			}
+		}
+
+		if (!match)
+		{
+			return 0;   /* not there in any case */
+		}
+
+		if (strncmp(match, comp, len))
+		{
+			changed = 1;
 		}
 
 		out[o++] = '/';
-		memcpy(out + o, match ? match : comp, len);
+		memcpy(out + o, match, len);
 		o += len;
 		out[o] = '\0';
 		s = end;
 	}
 
-	if (!changed || o + 1 > size)
+	if (!changed)
 	{
-		return 0;
+		return 1;
+	}
+
+	if (o + 1 > size)
+	{
+		return -1;
 	}
 
 	memcpy(p, out, o + 1);
+	return 2;
+}
+
+/* The old name: 1 when p was changed to another case. */
+static int
+CI_Fix(char *p, size_t size)
+{
+	return CI_Lookup(p, size) == 2;
+}
+
+/* Before a lookup that only reads: 0 when the lists say the file isn't
+   there (errno set), 1 to go and ask the drive with p (maybe fixed). */
+static int
+CI_Worth(char *p, size_t size)
+{
+	if (CI_Lookup(p, size) == 0)
+	{
+		fs_listed++;
+		errno = ENOENT;
+		return 0;
+	}
+
+	fs_asked++;
 	return 1;
+}
+
+/* With the frame rate in the log. */
+void
+PS3_LogFsStats(void)
+{
+	if (fs_listed || fs_asked)
+	{
+		PS3_Log("[fs] %u lookups answered from the folder lists, %u asked to the drive, %u folders read",
+				fs_listed, fs_asked, fs_dirs);
+	}
+
+	fs_listed = fs_asked = fs_dirs = 0;
 }
 
 int
@@ -470,7 +529,14 @@ PS3_open(const char *path, int flags, ...)
 		CI_Forget();
 	}
 
-	fd = open(FixPath(path, p, sizeof(p)), flags, mode);
+	FixPath(path, p, sizeof(p));
+
+	if (!(flags & O_CREAT) && !CI_Worth(p, sizeof(p)))
+	{
+		return -1;
+	}
+
+	fd = open(p, flags, mode);
 
 	if (fd < 0 && !(flags & O_CREAT))
 	{
@@ -496,7 +562,14 @@ PS3_fopen(const char *path, const char *mode)
 		CI_Forget();
 	}
 
-	f = fopen(FixPath(path, p, sizeof(p)), mode);
+	FixPath(path, p, sizeof(p));
+
+	if (mode[0] == 'r' && !CI_Worth(p, sizeof(p)))
+	{
+		return NULL;
+	}
+
+	f = fopen(p, mode);
 
 	if (!f && mode[0] == 'r')
 	{
@@ -515,7 +588,16 @@ int
 PS3_stat(const char *path, struct stat *st)
 {
 	char p[1024];
-	int r = stat(FixPath(path, p, sizeof(p)), st);
+	int r;
+
+	FixPath(path, p, sizeof(p));
+
+	if (!CI_Worth(p, sizeof(p)))
+	{
+		return -1;
+	}
+
+	r = stat(p, st);
 
 	if (r != 0)
 	{
@@ -561,7 +643,16 @@ DIR *
 PS3_opendir(const char *path)
 {
 	char p[1024];
-	DIR *d = opendir(FixPath(path, p, sizeof(p)));
+	DIR *d;
+
+	FixPath(path, p, sizeof(p));
+
+	if (!CI_Worth(p, sizeof(p)))
+	{
+		return NULL;
+	}
+
+	d = opendir(p);
 
 	if (!d)
 	{
