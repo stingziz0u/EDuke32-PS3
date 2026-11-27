@@ -138,9 +138,11 @@ SHADOWPS3/USRDIR/music-packs/sw/e1l01.ogg         <- sw_sc55.zip, sw_flac.zip or
 
 A song is found by the name of the MIDI it replaces (`grabbag.mid` ->
 `grabbag.ogg`, `.flac` or `.mp3`); a song no pack has plays as MIDI, with
-the synth chosen. Options -> Sound Setup -> **Music pack** (Duke) or
-Options -> Sound -> **Music Pack** (Shadow Warrior) turns them on (the
-default) or off. OGG and FLAC loop where their loop tags say; MP3 has none
+the synth chosen. In Duke, Options -> Sound Setup -> **Music synth** goes
+through Original, SoundFont and **Music pack** (this one only with a pack
+installed; the songs it hasn't play on the synth chosen before). In Shadow
+Warrior, Options -> Sound -> **Music Pack** turns them on (the default) or
+off. OGG and FLAC loop where their loop tags say; MP3 has none
 and starts over. Songs are read from the disk as they play, never loaded
 whole: about 400 KB of memory whatever the pack.
 

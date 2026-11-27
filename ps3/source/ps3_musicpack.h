@@ -12,8 +12,9 @@
 extern "C" {
 #endif
 
-/* Sound > Music pack (saved in the config): 1 = a song found in a pack
-   plays from it, 0 = always the MIDI. */
+/* 1 = a song found in a pack plays from it, 0 = always the MIDI. Duke:
+   Sound > Music synth "Music pack" (cvar mus_ps3pack); Shadow Warrior:
+   Sound > Music Pack. Saved in the config. */
 extern int32_t ps3_musicpack_on;
 
 /* Looks up a MIDI file name ("grabbag.mid", "E1L01.MID") in the packs.
@@ -35,6 +36,9 @@ void PS3_MusicPack_Close(void);
 
 /* The folders again (the option was turned on). */
 void PS3_MusicPack_Rescan(void);
+
+/* How many songs the packs have (0: no pack installed). */
+int  PS3_MusicPack_Count(void);
 
 #ifdef __cplusplus
 }

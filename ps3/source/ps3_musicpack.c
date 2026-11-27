@@ -18,7 +18,9 @@
  *    ("duke3d-ogg", "nwinter"...). Found by the name of the MIDI file
  *    the game asks for: grabbag.mid -> grabbag.ogg / .flac / .mp3, any
  *    case. A song no pack has plays as MIDI, with the synth chosen.
- *  - Sound > Music pack: On (default) / Off, saved in the config.
+ *  - Duke: Sound Setup > Music synth: Original / SoundFont / Music pack
+ *    (the last only with a pack installed; its missing songs play on the
+ *    synth chosen before). Shadow Warrior: Sound > Music Pack On / Off.
  *  - Ogg Vorbis (stb_vorbis.c, public domain), FLAC (dr_flac.h, public
  *    domain / MIT-0) and MP3 (minimp3.h, CC0). The loop tags of the Ogg
  *    and FLAC packs (LOOP_START / LOOP_END, LOOPSTART / LOOPLENGTH) are
@@ -214,6 +216,17 @@ void
 PS3_MusicPack_Rescan(void)
 {
 	num_songs = -1;
+}
+
+int
+PS3_MusicPack_Count(void)
+{
+	if (num_songs < 0)
+	{
+		Scan();
+	}
+
+	return num_songs;
 }
 
 /* The pack song for a MIDI file name, or NULL. */

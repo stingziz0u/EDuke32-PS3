@@ -1379,14 +1379,25 @@ static MenuEntry_t ME_SOUND_MIDIDRIVER = MAKE_MENUENTRY( "MIDI driver:", &MF_Red
 // the OPL3 (the original's sound) or a SoundFont (the first .sf2 in
 // USRDIR, or the bank picked in Device configuration)
 static int32_t ps3musicsynth;
-static char const *MEOSN_SOUND_PS3SYNTH[] = { "Original", "SoundFont" };
+// PS3: "Music pack" (ps3_musicpack.c) only with a pack installed; the songs
+// it hasn't play on the synth chosen before.
+static char const *MEOSN_SOUND_PS3SYNTH[] = { "Original", "SoundFont", "Music pack" };
 static MenuOptionSet_t MEOS_SOUND_PS3SYNTH = MAKE_MENUOPTIONSET( MEOSN_SOUND_PS3SYNTH, NULL, 0x2 );
 static MenuOption_t MEO_SOUND_PS3SYNTH = MAKE_MENUOPTION( &MF_Redfont, &MEOS_SOUND_PS3SYNTH, &ps3musicsynth );
 static MenuEntry_t ME_SOUND_PS3SYNTH = MAKE_MENUENTRY( "Music synth:", &MF_Redfont, &MEF_BigOptionsRt, &MEO_SOUND_PS3SYNTH, Option );
-// PS3: the songs of a music pack (USRDIR/music-packs, ps3_musicpack.c)
-// instead of the MIDI, where the pack has them
-static MenuOption_t MEO_SOUND_PS3PACK = MAKE_MENUOPTION( &MF_Redfont, &MEOS_OffOn, &ps3_musicpack_on );
-static MenuEntry_t ME_SOUND_PS3PACK = MAKE_MENUENTRY( "Music pack:", &MF_Redfont, &MEF_BigOptionsRt, &MEO_SOUND_PS3PACK, Option );
+
+// The option's value from the settings: 2 the packs, 1 SoundFont, 0 OPL3.
+static int32_t Ps3SynthValue(void)
+{
+    int const packs = PS3_MusicPack_Count() > 0;
+
+    MEOS_SOUND_PS3SYNTH.numOptions = packs ? 3 : 2;
+
+    if (packs && ps3_musicpack_on)
+        return 2;
+
+    return (ud.config.MusicDevice == ASS_SF2);
+}
 #endif
 
 static MenuLink_t MEO_SOUND_DEVSETUP = { MENU_SOUND_DEVSETUP, MA_Advance, };
@@ -1407,7 +1418,6 @@ static MenuEntry_t *MEL_SOUND[] = {
     &ME_SOUND_VOLUME_MUSIC,
 #ifdef __PPU__
     &ME_SOUND_PS3SYNTH,
-    &ME_SOUND_PS3PACK,
 #endif
     &ME_SOUND_DUKETALK,
 #ifndef EDUKE32_RETAIL_MENU
@@ -3945,7 +3955,7 @@ static void Menu_RefreshSoundProperties()
     soundvoices  = ud.config.NumVoices;
     musicdevice  = ud.config.MusicDevice;
 #ifdef __PPU__
-    ps3musicsynth = (ud.config.MusicDevice == ASS_SF2);
+    ps3musicsynth = Ps3SynthValue();
 #endif
     opl3stereo   = AL_Stereo;
 #ifdef FORMAT_UPGRADE_ELIGIBLE
@@ -4353,25 +4363,22 @@ static void Menu_EntryOptionDidModify(MenuEntry_t *entry)
 #ifdef __PPU__
     if (entry == &ME_SOUND_PS3SYNTH)
     {
-        int const device = ps3musicsynth ? ASS_SF2 : ASS_OPL3;
+        // Original / SoundFont: that synth, no pack. Music pack: the packs,
+        // and the synth as it was for the songs they haven't.
+        int const device = (ps3musicsynth == 1) ? ASS_SF2 : (ps3musicsynth == 0) ? ASS_OPL3 : ud.config.MusicDevice;
+
+        ps3_musicpack_on = (ps3musicsynth == 2);
 
         if (device != ud.config.MusicDevice)
         {
             S_MusicShutdown();
             ud.config.MusicDevice = device;
             S_MusicStartup();   // no .sf2: falls back to the OPL3
-            S_RestartMusic();
         }
 
-        musicdevice   = ud.config.MusicDevice;
-        ps3musicsynth = (ud.config.MusicDevice == ASS_SF2);
-        return;
-    }
-
-    if (entry == &ME_SOUND_PS3PACK)
-    {
-        PS3_MusicPack_Rescan();   // packs copied in meanwhile
         S_RestartMusic();
+        musicdevice   = ud.config.MusicDevice;
+        ps3musicsynth = Ps3SynthValue();
         return;
     }
 #endif
@@ -5357,7 +5364,8 @@ static void Menu_AboutToStartDisplaying(Menu_t * m)
     case MENU_SOUND_SF2:
         Bstrcpy(sf2bankfile, SF2_BankFile);
 #ifdef __PPU__
-        ps3musicsynth = (ud.config.MusicDevice == ASS_SF2);
+        PS3_MusicPack_Rescan();   // packs copied in meanwhile
+        ps3musicsynth = Ps3SynthValue();
 #endif
         break;
 #endif
