@@ -174,6 +174,7 @@ typedef enum
     sldr_mousescalex, sldr_mousescaley,
     sldr_joyaxisscale, sldr_joyaxisanalog, sldr_joyaxisdead, sldr_joyaxissatur,
     sldr_ps3screenfit,  // PS3: the TV's overscan (vid_ps3_screenfit)
+    sldr_ps3musicsynth, // PS3: Original (OPL3) / SoundFont / Music Pack
     sldr_max
 } SLDRType;
 
@@ -218,7 +219,6 @@ typedef enum
     btn_interpolate_so,
     btn_ps3_texfilter,  // PS3: Polymost's texture filter (GLTextureMode)
     btn_joyaxisinvert,  // the axis on the Sticks page, inverted
-    btn_ps3_musicpack,  // PS3: the songs of a music pack instead of the MIDI
     btn_max
 } BTNType;
 

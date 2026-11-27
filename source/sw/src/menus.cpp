@@ -219,7 +219,9 @@ MenuItem sound_i[] =
 #endif
     //{DefButton(btn_playcd, 0, "Play CD"), OPT_XS,         OPT_LINE(7), 1, m_defshade, 0, NULL, NULL, NULL},
 #ifdef __PPU__
-    {DefButton(btn_ps3_musicpack, 0, "Music Pack"), OPT_XS,   OPT_LINE(7), 1, m_defshade, 0, NULL, MNU_MusicCheck, NULL},
+    // Original (OPL3) / SoundFont / Music Pack, as Duke's Music synth
+    {DefSlider(sldr_ps3musicsynth, 0, "Music Synth"), OPT_XS,  OPT_LINE(7), 1, m_defshade, 0, NULL, MNU_MusicCheck, NULL},
+    {DefInert(0, NULL), OPT_XSIDE,                            OPT_LINE(7), 0, m_defshade, 0, NULL, NULL, NULL},
 #endif
     {DefNone}
 };
@@ -2271,6 +2273,43 @@ MNU_QuickLoadCustom(UserCall call, MenuItem_p item)
     return TRUE;
 }
 
+#ifdef __PPU__
+// Music Synth: 2 the packs, 1 SoundFont, 0 OPL3 (and anything else).
+static short
+Ps3SynthValue(void)
+{
+    if (ps3_musicpack_on && PS3_MusicPack_Count() > 0)
+        return 2;
+
+    return (MusicDevice == ASS_SF2) ? 1 : 0;
+}
+
+// Original / SoundFont: that synth, no pack. Music Pack: the packs, and
+// the synth as it was for the songs they haven't. The song starts again.
+static void
+Ps3SetSynth(short value)
+{
+    extern char LevelSong[];
+    int const device = (value == 1) ? ASS_SF2 : (value == 0) ? ASS_OPL3 : MusicDevice;
+
+    ps3_musicpack_on = (value == 2);
+
+    if (device != MusicDevice)
+    {
+        MusicShutdown();
+        MusicDevice = device;
+        MusicStartup();   // no .sf2: auto-detects the OPL3
+    }
+
+    if (gs.MusicOn && MusicInitialized)
+    {
+        SWBOOL const bak = DemoMode;
+        PlaySong(LevelSong, RedBookSong[Level], TRUE, TRUE);
+        DemoMode = bak;
+    }
+}
+#endif
+
 // MENU FUNCTIONS /////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////
 // Set some global menu related defaults
@@ -2289,7 +2328,8 @@ MNU_InitMenus(void)
 #ifdef __PPU__
     slidersettings[sldr_ps3screenfit] = (clamp(vid_ps3_screenfit, 70, 100) - 70) / 2;
     buttonsettings[btn_ps3_texfilter] = (gltexfiltermode != TEXFILTER_OFF);
-    buttonsettings[btn_ps3_musicpack] = (ps3_musicpack_on != 0);
+    PS3_MusicPack_Rescan();   // packs copied in meanwhile
+    slidersettings[sldr_ps3musicsynth] = Ps3SynthValue();
 #endif
     slidersettings[sldr_bordertile] = gs.BorderTile;
     slidersettings[sldr_fov] = (gs.FOV - MinFOV) / IncFOV;
@@ -3613,18 +3653,6 @@ MNU_DoButton(MenuItem_p item, SWBOOL draw)
             gltexinvalidatetype(INVALIDATE_ART);
             gltexapplyprops();
             break;
-        case btn_ps3_musicpack:
-            // the song again: from the pack or as MIDI
-            state = buttonsettings[item->button];
-            ps3_musicpack_on = state;
-            PS3_MusicPack_Rescan();   // packs copied in meanwhile
-            if (gs.MusicOn)
-            {
-                SWBOOL const bak = DemoMode;
-                PlaySong(LevelSong, RedBookSong[Level], TRUE, TRUE);
-                DemoMode = bak;
-            }
-            break;
         case btn_joyaxisinvert:
             state = buttonsettings[item->button];
             JoystickAnalogInvert[JoystickAxisPage] = state;
@@ -4071,6 +4099,31 @@ MNU_DoSlider(short dir, MenuItem_p item, SWBOOL draw)
     } break;
 
 #ifdef __PPU__
+    case sldr_ps3musicsynth:
+    {
+        // 0 Original (OPL3), 1 SoundFont, 2 Music Pack (only with a pack
+        // installed; the songs it hasn't play on the synth chosen before)
+        static char const *const names[] = { "Original", "SoundFont", "Music Pack" };
+
+        barwidth = (PS3_MusicPack_Count() > 0) ? 3 : 2;
+        offset = slidersettings[item->slider] + dir;
+
+        if (TEST(item->flags, mf_disabled))
+            break;
+
+        offset = max(offset, short(0));
+        offset = min(offset, short(barwidth-1));
+
+        if (offset != slidersettings[item->slider])
+        {
+            Ps3SetSynth(offset);
+            offset = Ps3SynthValue();   // no .sf2: back to Original
+        }
+
+        slidersettings[item->slider] = offset;
+        MNU_DrawSmallString(OPT_XSIDE+tilesiz[pic_slidelend].x+tilesiz[pic_sliderend].x+(barwidth+1)*tilesiz[pic_slidebar].x, item->y+4, names[offset], 1, 16);
+    } break;
+
     case sldr_ps3screenfit:
         // vid_ps3_screenfit, 70..100 %: ps3layer.cpp gives it to the video
         // layer every frame

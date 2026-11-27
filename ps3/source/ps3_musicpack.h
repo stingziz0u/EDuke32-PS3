@@ -12,9 +12,9 @@
 extern "C" {
 #endif
 
-/* 1 = a song found in a pack plays from it, 0 = always the MIDI. Duke:
-   Sound > Music synth "Music pack" (cvar mus_ps3pack); Shadow Warrior:
-   Sound > Music Pack. Saved in the config. */
+/* 1 = a song found in a pack plays from it, 0 = always the MIDI: the
+   "Music pack" of Sound > Music synth (Duke: cvar mus_ps3pack; Shadow
+   Warrior: PS3MusicPack in its config). */
 extern int32_t ps3_musicpack_on;
 
 /* Looks up a MIDI file name ("grabbag.mid", "E1L01.MID") in the packs.
