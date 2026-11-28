@@ -28,13 +28,14 @@
  *    and FLAC packs (LOOP_START / LOOP_END, LOOPSTART / LOOPLENGTH) are
  *    honoured: the song loops from there, seamless. MP3 has none: it
  *    starts over.
- *  - MEMORY: the song is never loaded whole. The FLAC pack of Duke is a
- *    gigabyte, 233c.flac alone 48 MB; EDuke32's own way (the file into
- *    memory, then FX_Play) would not fit beside the game. A thread of its
- *    own reads the file a bit at a time and decodes into a ring of 1.4 s
- *    of PCM; the mixer takes blocks from the ring (a demand-fed voice of
- *    audiolib). Reading the HDD there never makes the mixer wait, and
- *    about 400 KB are used whatever the song.
+ *  - MEMORY: each song is read whole into memory when it starts, if it
+ *    fits with 24 MB to spare (the OGG and MP3 packs always; the FLAC one
+ *    of Duke is a gigabyte, 233c.flac alone 48 MB: with a SoundFont
+ *    loaded too it may not), so nothing is read from the drive while it
+ *    plays (patch 51). One that doesn't fit is read from the file a bit at
+ *    a time instead. Either way a thread of its own decodes into a ring of
+ *    1.4 s of PCM, and the mixer takes blocks from the ring (a demand-fed
+ *    voice of audiolib).
  *
  * =======================================================================
  */
@@ -50,6 +51,8 @@
 
 #include <ppu-types.h>
 #include <sys/thread.h>
+#include <ppu-lv2.h>
+#include <malloc.h>
 
 #include "ps3_platform.h"
 #include "ps3_musicpack.h"
@@ -337,11 +340,81 @@ typedef struct
 	mp3d_sample_t mpcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
 	int mpcm_n, mpcm_pos;
 
+	unsigned char *mem;         /* the whole file, when it fit (else NULL: from f) */
+	size_t memlen, mempos;
+
 	long long pos;              /* frames decoded since the start */
 	long long loop_start, loop_end;   /* frames; loop_end -1: the end */
 } stream_t;
 
 static stream_t st;
+
+/* The song's bytes: from memory when it was read whole, else the file. */
+static size_t
+IoRead(void *out, size_t bytes)
+{
+	if (st.mem)
+	{
+		size_t const left = st.memlen - st.mempos;
+
+		if (bytes > left)
+		{
+			bytes = left;
+		}
+
+		memcpy(out, st.mem + st.mempos, bytes);
+		st.mempos += bytes;
+		return bytes;
+	}
+
+	return fread(out, 1, bytes, st.f);
+}
+
+static int
+IoSeek(long offset, int whence)
+{
+	if (st.mem)
+	{
+		long long to = (whence == SEEK_SET) ? offset : (whence == SEEK_END) ? (long long)st.memlen + offset :
+					   (long long)st.mempos + offset;
+
+		if (to < 0 || to > (long long)st.memlen)
+		{
+			return -1;
+		}
+
+		st.mempos = (size_t)to;
+		return 0;
+	}
+
+	return fseek(st.f, offset, whence);
+}
+
+static long
+IoTell(void)
+{
+	return st.mem ? (long)st.mempos : ftell(st.f);
+}
+
+/* What the process has left: the system's free memory and the heap's. */
+typedef struct { u32 total; u32 available; } user_mem_t;
+
+static s32
+UserMemory(user_mem_t *info)
+{
+	lv2syscall1(352, (u64)(uintptr_t)info);
+	return_to_user_prog(s32);
+}
+
+static size_t
+FreeMemory(void)
+{
+	struct mallinfo const mi = mallinfo();
+	user_mem_t um = { 0, 0 };
+
+	UserMemory(&um);
+	return (size_t)um.available + (size_t)mi.fordblks;
+}
 
 /* A loop tag value: frames ("441000") or a time ("1:23.5", "83.5"). */
 static long long
@@ -439,22 +512,22 @@ static size_t
 FlacRead(void *user, void *out, size_t bytes)
 {
 	(void)user;
-	return fread(out, 1, bytes, st.f);
+	return IoRead(out, bytes);
 }
 
 static drflac_bool32
 FlacSeek(void *user, int offset, drflac_seek_origin origin)
 {
 	(void)user;
-	return fseek(st.f, offset, origin == DRFLAC_SEEK_SET ? SEEK_SET :
-				 origin == DRFLAC_SEEK_END ? SEEK_END : SEEK_CUR) == 0;
+	return IoSeek(offset, origin == DRFLAC_SEEK_SET ? SEEK_SET :
+				  origin == DRFLAC_SEEK_END ? SEEK_END : SEEK_CUR) == 0;
 }
 
 static drflac_bool32
 FlacTell(void *user, drflac_int64 *cursor)
 {
 	(void)user;
-	*cursor = ftell(st.f);
+	*cursor = IoTell();
 	return *cursor >= 0;
 }
 
@@ -498,7 +571,7 @@ Mp3Fill(void)
 
 	if (!st.meof && st.mlen < MP3_BUF)
 	{
-		size_t got = fread(st.mbuf + st.mlen, 1, (size_t)(MP3_BUF - st.mlen), st.f);
+		size_t got = IoRead(st.mbuf + st.mlen, (size_t)(MP3_BUF - st.mlen));
 
 		st.mlen += (int)got;
 
@@ -515,7 +588,7 @@ Id3Size(void)
 {
 	unsigned char h[10];
 
-	if (fread(h, 1, 10, st.f) != 10 || memcmp(h, "ID3", 3))
+	if (IoRead(h, 10) != 10 || memcmp(h, "ID3", 3))
 	{
 		return 0;
 	}
@@ -527,7 +600,7 @@ Id3Size(void)
 static void
 Mp3Restart(void)
 {
-	fseek(st.f, st.mstart, SEEK_SET);
+	IoSeek(st.mstart, SEEK_SET);
 	mp3dec_init(&st.mp3);
 	st.mlen = st.mpos = st.meof = 0;
 	st.mpcm_n = st.mpcm_pos = 0;
@@ -606,6 +679,7 @@ StreamClose(void)
 
 	free(st.fbuf);
 	free(st.mbuf);
+	free(st.mem);
 	memset(&st, 0, sizeof(st));
 }
 
@@ -627,13 +701,52 @@ StreamOpen(const char *path)
 		setvbuf(st.f, st.fbuf, _IOFBF, 64 * 1024);
 	}
 
+	/* the whole song into memory if it fits with 24 MB to spare: nothing
+	   read from the drive while it plays */
+	{
+		long size = -1;
+
+		if (fseek(st.f, 0, SEEK_END) == 0)
+		{
+			size = ftell(st.f);
+		}
+
+		fseek(st.f, 0, SEEK_SET);
+
+		if (size > 0 && (size_t)size + 24 * 1024 * 1024 <= FreeMemory() &&
+			(st.mem = (unsigned char *)malloc((size_t)size)) != NULL)
+		{
+			if (fread(st.mem, 1, (size_t)size, st.f) == (size_t)size)
+			{
+				st.memlen = (size_t)size;
+				fclose(st.f);
+				st.f = NULL;
+				free(st.fbuf);
+				st.fbuf = NULL;
+			}
+			else
+			{
+				free(st.mem);
+				st.mem = NULL;
+				fseek(st.f, 0, SEEK_SET);
+			}
+		}
+
+		if (!st.mem)
+		{
+			PS3_Log("[music] %s: %ld KB, read from the drive as it plays (not enough memory to load it whole)",
+					path, size / 1024);
+		}
+	}
+
 	if (!strcasecmp(dot, ".ogg"))
 	{
 		int err = 0;
 		long long length = -1;
 
 		st.kind = K_OGG;
-		st.ogg = stb_vorbis_open_file(st.f, 0, &err, NULL);
+		st.ogg = st.mem ? stb_vorbis_open_memory(st.mem, (int)st.memlen, &err, NULL) :
+				 stb_vorbis_open_file(st.f, 0, &err, NULL);
 
 		if (!st.ogg)
 		{
@@ -1055,14 +1168,27 @@ PS3_MusicPack_Open(const char *name, int *rate)
 	stream_open = 1;
 	*rate = (int)st.rate;
 
-	if (st.loop_end >= 0 || st.loop_start > 0)
 	{
-		PS3_Log("[music] %s -> %s (%s, %u Hz, loop %lld-%lld)", name, path, kinds[st.kind], st.rate,
-				st.loop_start, st.loop_end);
-	}
-	else
-	{
-		PS3_Log("[music] %s -> %s (%s, %u Hz)", name, path, kinds[st.kind], st.rate);
+		char where[48];
+
+		if (st.mem)
+		{
+			snprintf(where, sizeof(where), "%u KB in memory", (unsigned)(st.memlen / 1024));
+		}
+		else
+		{
+			snprintf(where, sizeof(where), "from the drive");
+		}
+
+		if (st.loop_end >= 0 || st.loop_start > 0)
+		{
+			PS3_Log("[music] %s -> %s (%s, %u Hz, %s, loop %lld-%lld)", name, path, kinds[st.kind], st.rate,
+					where, st.loop_start, st.loop_end);
+		}
+		else
+		{
+			PS3_Log("[music] %s -> %s (%s, %u Hz, %s)", name, path, kinds[st.kind], st.rate, where);
+		}
 	}
 
 	return 1;

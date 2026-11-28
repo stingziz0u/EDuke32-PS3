@@ -58,8 +58,8 @@ data, and mods.
   it costs the game nothing. Shadow Warrior's CD soundtrack as OGG or FLAC
   files. **Music packs** for both games: recordings of the soundtrack (like
   the SC-55 ones of [sc55.duke4.net](https://sc55.duke4.net/games.php)) in
-  OGG, FLAC or MP3, with seamless loops, streamed from the disk so even the
-  1 GB FLAC pack plays (see [Music packs](#music-packs)).
+  OGG, FLAC or MP3, with seamless loops, each song in memory as it plays
+  (even the 1 GB FLAC pack: see [Music packs](#music-packs)).
 - **Input**: DualShock 3 for movement, look and every action, all
   rebindable from the in-game menus, plus an optional **lock-on** (unbound
   by default). The PC-only settings (keyboard, mouse, display mode) are
@@ -146,9 +146,12 @@ in `USRDIR`, Music pack with a pack (the songs it hasn't play on the synth
 chosen before). Duke's own "Load OGG/FLAC music" option is gone: it played
 the OGG/FLAC whatever the synth. Shadow Warrior's CD tracks (GOG's
 `MUSIC/Track??.ogg`) count as a pack too: they play with Music Pack, after
-a pack's song for the level, and are streamed the same way. OGG and FLAC loop where their loop tags say; MP3 has none
-and starts over. Songs are read from the disk as they play, never loaded
-whole: about 400 KB of memory whatever the pack.
+a pack's song for the level, and play the same way. OGG and FLAC loop
+where their loop tags say; MP3 has none and starts over. Each song is
+loaded whole into memory when it starts, if it fits with room to spare for
+the game, so nothing is read from the drive while it plays; one too big for
+what is left (a long FLAC with a SoundFont loaded) is read from the disk as
+it plays instead.
 
 ## Building from source
 
