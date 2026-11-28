@@ -2291,8 +2291,16 @@ Ps3SetSynth(short value)
 {
     extern char LevelSong[];
     int const device = (value == 1) ? ASS_SF2 : (value == 0) ? ASS_OPL3 : MusicDevice;
+    SWBOOL const bak = DemoMode;
 
     ps3_musicpack_on = (value == 2);
+    LOG_F(INFO, "Music synth: %s", value == 2 ? "Music Pack" : value == 1 ? "SoundFont" : "Original");
+
+    // The title screen's menu is over a demo: with DemoMode set, StopSong
+    // and PlaySong do nothing. The song kept playing (the same music on
+    // every synth), and the synth was shut down under a song still
+    // playing on it (the crash).
+    DemoMode = FALSE;
 
     if (device != MusicDevice)
     {
@@ -2300,13 +2308,15 @@ Ps3SetSynth(short value)
         MusicDevice = device;
         MusicStartup();   // no .sf2: auto-detects the OPL3
     }
+    else
+    {
+        StopSong();
+    }
 
     if (gs.MusicOn && MusicInitialized)
-    {
-        SWBOOL const bak = DemoMode;
         PlaySong(LevelSong, RedBookSong[Level], TRUE, TRUE);
-        DemoMode = bak;
-    }
+
+    DemoMode = bak;
 }
 #endif
 

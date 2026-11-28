@@ -420,7 +420,10 @@ extern short Level;
 
 static inline SWBOOL LoadSongUpgrade(char const * fn)
 {
-#if defined HAVE_FLAC || defined HAVE_VORBIS
+    // PS3: a song's .ogg/.flac (a pack copied to USRDIR/music) is the
+    // Music Pack synth's, played by ps3_musicpack.c. Here it played over
+    // Original and SoundFont too.
+#if (defined HAVE_FLAC || defined HAVE_VORBIS) && !defined __PPU__
     static char const * extensions[] =
     {
 #ifdef HAVE_FLAC
@@ -607,6 +610,9 @@ PlaySong(char *song_file_name, int cdaudio_track, SWBOOL loop, SWBOOL restart)
     if (!memcmp(SongPtr, "MThd", 4))
     {
         MUSIC_PlaySong(SongPtr, SongLength, MUSIC_LoopSong);
+#ifdef __PPU__
+        LOG_F(INFO, "Music: %s (MIDI, %s)", song_file_name, MusicDevice == ASS_SF2 ? "SoundFont" : "OPL3");
+#endif
         SongType = SongTypeMIDI;
         Xfree(SongName);
         SongName = Xstrdup(song_file_name);
