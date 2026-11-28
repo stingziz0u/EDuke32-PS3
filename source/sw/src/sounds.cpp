@@ -516,7 +516,14 @@ PlaySong(char *song_file_name, int cdaudio_track, SWBOOL loop, SWBOOL restart)
     }
 #endif
 
+    // PS3: the CD tracks (GOG's MUSIC/Track??.ogg) are recordings too: only
+    // with Music synth "Music Pack", after the pack's song. Before, they
+    // played over whatever synth was chosen.
+#ifdef __PPU__
+    if (!SW_SHAREWARE && ps3_musicpack_on)
+#else
     if (!SW_SHAREWARE)
+#endif
     {
         if (cdaudio_track >= 0)
         {
@@ -533,6 +540,31 @@ PlaySong(char *song_file_name, int cdaudio_track, SWBOOL loop, SWBOOL restart)
 
                 numPos[0] = '0' + (cdaudio_track / 10) % 10;
                 numPos[1] = '0' + cdaudio_track % 10;
+#ifdef __PPU__
+                // streamed as the packs when it is in a folder they read
+                // (USRDIR/music...), never loaded whole
+                {
+                    int rate;
+
+                    if (PS3_MusicPack_Open(waveformtrack, &rate))
+                    {
+                        SongVoice = FX_StartDemandFeedPlayback(PS3_MusicPack_Feed, 16, 2, rate, 0, gs.MusicVolume,
+                                                               gs.MusicVolume, gs.MusicVolume, FX_MUSIC_PRIORITY,
+                                                               fix16_one, MUSIC_ID, nullptr);
+                        if (SongVoice > FX_Ok)
+                        {
+                            SongType = SongTypeWave;
+                            SongTrack = cdaudio_track;
+                            Xfree(SongName);
+                            SongName = Xstrdup(waveformtrack);
+                            return TRUE;
+                        }
+
+                        SongVoice = 0;
+                        PS3_MusicPack_Close();
+                    }
+                }
+#endif
 
                 for (i = 0; i < ARRAY_SIZE(tracktypes); ++i)
                 {

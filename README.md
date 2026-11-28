@@ -144,7 +144,9 @@ Options -> Sound -> **Music Synth** (Shadow Warrior) goes through Original,
 SoundFont and **Music pack**, only those installed: SoundFont with a `.sf2`
 in `USRDIR`, Music pack with a pack (the songs it hasn't play on the synth
 chosen before). Duke's own "Load OGG/FLAC music" option is gone: it played
-the OGG/FLAC whatever the synth. OGG and FLAC loop where their loop tags say; MP3 has none
+the OGG/FLAC whatever the synth. Shadow Warrior's CD tracks (GOG's
+`MUSIC/Track??.ogg`) count as a pack too: they play with Music Pack, after
+a pack's song for the level, and are streamed the same way. OGG and FLAC loop where their loop tags say; MP3 has none
 and starts over. Songs are read from the disk as they play, never loaded
 whole: about 400 KB of memory whatever the pack.
 
