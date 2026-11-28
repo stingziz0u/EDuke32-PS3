@@ -126,8 +126,9 @@ in `music/` as they are.
 
 Both packages create a `music-packs/` folder in their `USRDIR`. Unzip a
 pack into it as it comes, straight in or in a folder of its own (one per
-pack: `music-packs/duke3d-ogg/`, `music-packs/nwinter/`...). A folder used
-by both games is also read: `/dev_hdd0/data/eduke32/music/`, the same way.
+pack: `music-packs/duke3d-ogg/`, `music-packs/nwinter/`...). `USRDIR/music/`
+(where EDuke32 itself looks) and a folder used by both games,
+`/dev_hdd0/data/eduke32/music/`, are read the same way.
 
 ```
 DUKE3DPS3/USRDIR/music-packs/duke3d/grabbag.ogg   <- duke3d_sc55.zip (OGG),
@@ -140,8 +141,10 @@ A song is found by the name of the MIDI it replaces (`grabbag.mid` ->
 `grabbag.ogg`, `.flac` or `.mp3`); a song no pack has plays as MIDI, with
 the synth chosen. Options -> Sound Setup -> **Music synth** (Duke) or
 Options -> Sound -> **Music Synth** (Shadow Warrior) goes through Original,
-SoundFont and **Music pack** (this one only with a pack installed; the
-songs it hasn't play on the synth chosen before). OGG and FLAC loop where their loop tags say; MP3 has none
+SoundFont and **Music pack**, only those installed: SoundFont with a `.sf2`
+in `USRDIR`, Music pack with a pack (the songs it hasn't play on the synth
+chosen before). Duke's own "Load OGG/FLAC music" option is gone: it played
+the OGG/FLAC whatever the synth. OGG and FLAC loop where their loop tags say; MP3 has none
 and starts over. Songs are read from the disk as they play, never loaded
 whole: about 400 KB of memory whatever the pack.
 

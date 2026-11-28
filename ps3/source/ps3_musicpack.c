@@ -12,7 +12,9 @@
  * sc55.duke4.net, or any other) played instead of the MIDI, as in
  * CrispyCell.
  *
- *  - Where: USRDIR/music-packs/ and /dev_hdd0/data/eduke32/music/ (one
+ *  - Where: USRDIR/music-packs/, USRDIR/music/ (where EDuke32 itself
+ *    looks; its own search is off: it played them whatever the synth)
+ *    and /dev_hdd0/data/eduke32/music/ (one
  *    folder for Duke and Shadow Warrior: their songs have different
  *    names), the songs straight in them or one folder per pack in them
  *    ("duke3d-ogg", "nwinter"...). Found by the name of the MIDI file
@@ -74,6 +76,7 @@
 int32_t ps3_musicpack_on = 1;
 
 #define PACK_ROOT    PS3_USRDIR "/music-packs"
+#define PACK_MUSIC   PS3_USRDIR "/music"       /* where EDuke32 itself looks */
 #define PACK_SHARED  "/dev_hdd0/data/eduke32/music"
 
 /* ================================================================ */
@@ -187,10 +190,12 @@ ScanDir(const char *dir, int depth)
 	}
 }
 
+static int num_sf2;
+
 static void
 Scan(void)
 {
-	int i, root;
+	int i, root, music;
 
 	for (i = 0; i < num_songs; i++)
 	{
@@ -207,9 +212,35 @@ Scan(void)
 
 	ScanDir(PACK_ROOT, 0);
 	root = num_songs;
+	ScanDir(PACK_MUSIC, 0);
+	music = num_songs - root;
 	ScanDir(PACK_SHARED, 0);
 
-	PS3_Log("[music] packs: %d songs in %s, %d in %s", root, PACK_ROOT, num_songs - root, PACK_SHARED);
+	/* the SoundFonts: what audiolib's SF2 driver would find (USRDIR) */
+	{
+		DIR *d = opendir(PS3_USRDIR);
+		struct dirent *de;
+
+		num_sf2 = 0;
+
+		while (d && (de = readdir(d)) != NULL)
+		{
+			const char *dot = strrchr(de->d_name, '.');
+
+			if (dot && !strcasecmp(dot, ".sf2"))
+			{
+				num_sf2++;
+			}
+		}
+
+		if (d)
+		{
+			closedir(d);
+		}
+	}
+
+	PS3_Log("[music] packs: %d songs in %s, %d in %s, %d in %s; %d SoundFont(s) in USRDIR", root, PACK_ROOT,
+			music, PACK_MUSIC, num_songs - root - music, PACK_SHARED, num_sf2);
 }
 
 void
@@ -227,6 +258,17 @@ PS3_MusicPack_Count(void)
 	}
 
 	return num_songs;
+}
+
+int
+PS3_MusicPack_SoundFonts(void)
+{
+	if (num_songs < 0)
+	{
+		Scan();
+	}
+
+	return num_sf2;
 }
 
 /* The pack song for a MIDI file name, or NULL. */

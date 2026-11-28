@@ -40,6 +40,9 @@ void PS3_MusicPack_Rescan(void);
 /* How many songs the packs have (0: no pack installed). */
 int  PS3_MusicPack_Count(void);
 
+/* How many .sf2 files USRDIR has (0: no SoundFont to choose). */
+int  PS3_MusicPack_SoundFonts(void);
+
 #ifdef __cplusplus
 }
 #endif

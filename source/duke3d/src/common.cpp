@@ -1056,6 +1056,13 @@ static buildvfs_kfd S_TryExtensionReplacements(char * const testfn, char const s
 buildvfs_kfd S_OpenAudio(const char *fn, char searchfirst, uint8_t const ismusic)
 {
     buildvfs_kfd const origfp      = kopen4loadfrommod(fn, searchfirst);
+#ifdef __PPU__
+    // PS3: OGG/FLAC/MP3 music is the "Music pack" of Music synth
+    // (ps3_musicpack.c, which also reads music/): this would play it
+    // whatever synth was chosen. The MIDI as it is.
+    if (ismusic)
+        return origfp;
+#endif
 #ifndef USE_PHYSFS
     char const * const origparent  = origfp != buildvfs_kfd_invalid ? kfileparent(origfp) : NULL;
     uint32_t const    parentlength = origparent != NULL ? Bstrlen(origparent) : 0;

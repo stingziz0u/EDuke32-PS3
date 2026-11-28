@@ -1381,22 +1381,31 @@ static MenuEntry_t ME_SOUND_MIDIDRIVER = MAKE_MENUENTRY( "MIDI driver:", &MF_Red
 static int32_t ps3musicsynth;
 // PS3: "Music pack" (ps3_musicpack.c) only with a pack installed; the songs
 // it hasn't play on the synth chosen before.
+// SoundFont only with a .sf2 in USRDIR. Rebuilt by Ps3SynthValue.
 static char const *MEOSN_SOUND_PS3SYNTH[] = { "Original", "SoundFont", "Music pack" };
-static MenuOptionSet_t MEOS_SOUND_PS3SYNTH = MAKE_MENUOPTIONSET( MEOSN_SOUND_PS3SYNTH, NULL, 0x2 );
+static int32_t MEOSV_SOUND_PS3SYNTH[] = { 0, 1, 2 };
+static MenuOptionSet_t MEOS_SOUND_PS3SYNTH = MAKE_MENUOPTIONSET( MEOSN_SOUND_PS3SYNTH, MEOSV_SOUND_PS3SYNTH, 0x2 );
 static MenuOption_t MEO_SOUND_PS3SYNTH = MAKE_MENUOPTION( &MF_Redfont, &MEOS_SOUND_PS3SYNTH, &ps3musicsynth );
 static MenuEntry_t ME_SOUND_PS3SYNTH = MAKE_MENUENTRY( "Music synth:", &MF_Redfont, &MEF_BigOptionsRt, &MEO_SOUND_PS3SYNTH, Option );
 
 // The option's value from the settings: 2 the packs, 1 SoundFont, 0 OPL3.
 static int32_t Ps3SynthValue(void)
 {
+    static char const *const names[] = { "Original", "SoundFont", "Music pack" };
     int const packs = PS3_MusicPack_Count() > 0;
+    int const sf2   = PS3_MusicPack_SoundFonts() > 0;
+    int n = 0;
 
-    MEOS_SOUND_PS3SYNTH.numOptions = packs ? 3 : 2;
+    // only what is installed
+    MEOSN_SOUND_PS3SYNTH[n] = names[0]; MEOSV_SOUND_PS3SYNTH[n++] = 0;
+    if (sf2)   { MEOSN_SOUND_PS3SYNTH[n] = names[1]; MEOSV_SOUND_PS3SYNTH[n++] = 1; }
+    if (packs) { MEOSN_SOUND_PS3SYNTH[n] = names[2]; MEOSV_SOUND_PS3SYNTH[n++] = 2; }
+    MEOS_SOUND_PS3SYNTH.numOptions = n;
 
     if (packs && ps3_musicpack_on)
         return 2;
 
-    return (ud.config.MusicDevice == ASS_SF2);
+    return (sf2 && ud.config.MusicDevice == ASS_SF2);
 }
 #endif
 
@@ -1439,7 +1448,9 @@ static MenuEntry_t *MEL_SOUND_DEVSETUP[] = {
     &ME_SOUND_OPL3STEREO,
     &ME_SOUND_SF2,
 #ifdef FORMAT_UPGRADE_ELIGIBLE
+#ifndef __PPU__   // PS3: the Music pack of Music synth instead
     &ME_SOUND_EXTMUSIC,
+#endif
 #endif
 #endif
     &ME_Space4_Redfont,

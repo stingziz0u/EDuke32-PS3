@@ -2281,7 +2281,7 @@ Ps3SynthValue(void)
     if (ps3_musicpack_on && PS3_MusicPack_Count() > 0)
         return 2;
 
-    return (MusicDevice == ASS_SF2) ? 1 : 0;
+    return (MusicDevice == ASS_SF2 && PS3_MusicPack_SoundFonts() > 0) ? 1 : 0;
 }
 
 // Original / SoundFont: that synth, no pack. Music Pack: the packs, and
@@ -4103,10 +4103,23 @@ MNU_DoSlider(short dir, MenuItem_p item, SWBOOL draw)
     {
         // 0 Original (OPL3), 1 SoundFont, 2 Music Pack (only with a pack
         // installed; the songs it hasn't play on the synth chosen before)
+        // only what is installed: SoundFont with a .sf2 in USRDIR, Music
+        // Pack with a pack; the slider's positions are those
         static char const *const names[] = { "Original", "SoundFont", "Music Pack" };
+        short values[3], n = 0, pos = 0, i;
 
-        barwidth = (PS3_MusicPack_Count() > 0) ? 3 : 2;
-        offset = slidersettings[item->slider] + dir;
+        values[n++] = 0;
+        if (PS3_MusicPack_SoundFonts() > 0)
+            values[n++] = 1;
+        if (PS3_MusicPack_Count() > 0)
+            values[n++] = 2;
+
+        for (i = 0; i < n; i++)
+            if (values[i] == Ps3SynthValue())
+                pos = i;
+
+        barwidth = n;
+        offset = pos + dir;
 
         if (TEST(item->flags, mf_disabled))
             break;
@@ -4114,14 +4127,16 @@ MNU_DoSlider(short dir, MenuItem_p item, SWBOOL draw)
         offset = max(offset, short(0));
         offset = min(offset, short(barwidth-1));
 
-        if (offset != slidersettings[item->slider])
-        {
-            Ps3SetSynth(offset);
-            offset = Ps3SynthValue();   // no .sf2: back to Original
-        }
+        if (offset != pos)
+            Ps3SetSynth(values[offset]);
+
+        // where it ended (no .sf2 loaded: back to Original)
+        for (i = 0; i < n; i++)
+            if (values[i] == Ps3SynthValue())
+                offset = i;
 
         slidersettings[item->slider] = offset;
-        MNU_DrawSmallString(OPT_XSIDE+tilesiz[pic_slidelend].x+tilesiz[pic_sliderend].x+(barwidth+1)*tilesiz[pic_slidebar].x, item->y+4, names[offset], 1, 16);
+        MNU_DrawSmallString(OPT_XSIDE+tilesiz[pic_slidelend].x+tilesiz[pic_sliderend].x+(barwidth+1)*tilesiz[pic_slidebar].x, item->y+4, names[values[offset]], 1, 16);
     } break;
 
     case sldr_ps3screenfit:
