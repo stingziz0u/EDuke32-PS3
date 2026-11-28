@@ -418,6 +418,37 @@ ExternalSoundMod(void)
 
 extern short Level;
 
+#ifdef __PPU__
+// The registered game has no MIDI at all: its music is the CD's tracks.
+// Only the shareware's (theme.mid, e1l01..04.mid) exist, and only if the
+// user copied them to USRDIR/music. Original and SoundFont play these.
+static SWBOOL Ps3MidiExists(char const *fn)
+{
+    if (!fn || !fn[0])
+        return FALSE;
+
+    buildvfs_kfd const h = kopen4load(fn, 0);
+
+    if (h == buildvfs_kfd_invalid)
+        return FALSE;
+
+    kclose(h);
+    return TRUE;
+}
+
+// how many levels have their MIDI (the menu offers the synths with one)
+int Ps3MidiCount(void)
+{
+    int n = 0;
+
+    for (int i = 0; i < MAX_LEVELS_REG+2; i++)
+        if (Ps3MidiExists(LevelInfo[i].SongName))
+            n++;
+
+    return n;
+}
+#endif
+
 static inline SWBOOL LoadSongUpgrade(char const * fn)
 {
     // PS3: a song's .ogg/.flac (a pack copied to USRDIR/music) is the
@@ -519,11 +550,12 @@ PlaySong(char *song_file_name, int cdaudio_track, SWBOOL loop, SWBOOL restart)
     }
 #endif
 
-    // PS3: the CD tracks (GOG's MUSIC/Track??.ogg) are recordings too: only
-    // with Music synth "Music Pack", after the pack's song. Before, they
-    // played over whatever synth was chosen.
+    // PS3: the CD tracks (GOG's MUSIC/Track??.ogg) are recordings too: with
+    // Music synth "Music Pack", after the pack's song; with Original and
+    // SoundFont only for a level without its MIDI (the registered game has
+    // none), so it is never silent. Before, they played over any synth.
 #ifdef __PPU__
-    if (!SW_SHAREWARE && ps3_musicpack_on)
+    if (!SW_SHAREWARE && (ps3_musicpack_on || !Ps3MidiExists(song_file_name)))
 #else
     if (!SW_SHAREWARE)
 #endif

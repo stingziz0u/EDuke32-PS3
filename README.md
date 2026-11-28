@@ -146,7 +146,11 @@ in `USRDIR`, Music pack with a pack (the songs it hasn't play on the synth
 chosen before). Duke's own "Load OGG/FLAC music" option is gone: it played
 the OGG/FLAC whatever the synth. Shadow Warrior's CD tracks (GOG's
 `MUSIC/Track??.ogg`) count as a pack too: they play with Music Pack, after
-a pack's song for the level, and play the same way. OGG and FLAC loop
+a pack's song for the level, and play the same way. The full game has no
+MIDI at all (only the shareware's five songs exist: `theme.mid` and
+`e1l01.mid`..`e1l04.mid`), so its Music Synth offers Original and SoundFont
+only with those copied to `USRDIR/music`; a level without its MIDI plays
+its CD track on any synth. OGG and FLAC loop
 where their loop tags say; MP3 has none and starts over. Each song is
 loaded whole into memory when it starts, if it fits with room to spare for
 the game, so nothing is read from the drive while it plays; one too big for

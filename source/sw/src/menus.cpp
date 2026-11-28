@@ -2274,11 +2274,17 @@ MNU_QuickLoadCustom(UserCall call, MenuItem_p item)
 }
 
 #ifdef __PPU__
+// levels with their MIDI (sounds.cpp): 0 in the registered game unless the
+// shareware's are in USRDIR/music. Counted when the menus open.
+int Ps3MidiCount(void);
+static int ps3_midicount;
+
 // Music Synth: 2 the packs, 1 SoundFont, 0 OPL3 (and anything else).
+// No MIDI to play: the packs (the CD tracks) are all there is.
 static short
 Ps3SynthValue(void)
 {
-    if (ps3_musicpack_on && PS3_MusicPack_Count() > 0)
+    if (PS3_MusicPack_Count() > 0 && (ps3_musicpack_on || ps3_midicount == 0))
         return 2;
 
     return (MusicDevice == ASS_SF2 && PS3_MusicPack_SoundFonts() > 0) ? 1 : 0;
@@ -2339,6 +2345,8 @@ MNU_InitMenus(void)
     slidersettings[sldr_ps3screenfit] = (clamp(vid_ps3_screenfit, 70, 100) - 70) / 2;
     buttonsettings[btn_ps3_texfilter] = (gltexfiltermode != TEXFILTER_OFF);
     PS3_MusicPack_Rescan();   // packs copied in meanwhile
+    ps3_midicount = Ps3MidiCount();
+    LOG_F(INFO, "Music synth: %d level(s) with their MIDI", ps3_midicount);
     slidersettings[sldr_ps3musicsynth] = Ps3SynthValue();
 #endif
     slidersettings[sldr_bordertile] = gs.BorderTile;
@@ -4118,11 +4126,16 @@ MNU_DoSlider(short dir, MenuItem_p item, SWBOOL draw)
         static char const *const names[] = { "Original", "SoundFont", "Music Pack" };
         short values[3], n = 0, pos = 0, i;
 
-        values[n++] = 0;
-        if (PS3_MusicPack_SoundFonts() > 0)
+        // Original and SoundFont play MIDI: only with some (the
+        // registered game has none)
+        if (ps3_midicount > 0)
+            values[n++] = 0;
+        if (ps3_midicount > 0 && PS3_MusicPack_SoundFonts() > 0)
             values[n++] = 1;
         if (PS3_MusicPack_Count() > 0)
             values[n++] = 2;
+        if (n == 0)
+            values[n++] = 0;
 
         for (i = 0; i < n; i++)
             if (values[i] == Ps3SynthValue())
