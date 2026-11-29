@@ -642,6 +642,11 @@ void DoTheCache(void)
     }
 
     memset(gotpic,0,sizeof(gotpic));
+#ifdef __PPU__
+    // EDuke32-PS3 patch 55: the tiles the level didn't ask for, too (hard
+    // disk hitches).
+    tilePs3LoadAll();
+#endif
     strcpy(CacheLastLevel, LevelName);
 }
 

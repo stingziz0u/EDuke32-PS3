@@ -747,6 +747,71 @@ void tileLoadData(int16_t tilenume, int32_t dasiz, char *buffer)
     artfilplc = tilefileoffs[tilenume]+dasiz;
 }
 
+static void tilePostLoad(int16_t tilenume);
+
+#ifdef __PPU__
+#include "timer.h"
+//
+// EDuke32-PS3 patch 55: every tile in memory at the start of a level, when
+// it fits. A tile the precache didn't take (a weapon frame, an explosion, a
+// sprite that appears later) was read from the GRP the first time it was
+// drawn: on a PS3 with a hard disk each one is a seek of 10 to 100 ms, and
+// a few at once froze the game for a third of a second (the precache's
+// random reads also made "Cache time" 12 s). Read in tile order they are
+// read in file order, so the whole set takes about as long as reading the
+// ART files once. Up to the cache size minus 8 MB; the GL textures are
+// still made the first time each tile is drawn (no VRAM spent here).
+//
+int32_t tilePs3LoadAll(void)
+{
+    int64_t used = 0;
+    cacheindex_t const *const index = g_cache.getIndex();
+
+    for (int i = 0; i < g_cache.numBlocks(); i++)
+        if (index[i].hand)
+            used += index[i].leng;
+
+    int64_t const budget = (int64_t)g_vm_size - 8 * 1024 * 1024;
+    uint32_t const t0 = timerGetTicks();
+    int64_t bytes = 0;
+    int count = 0, left = 0;
+
+    for (int i = 0; i < MAXTILES; i++)
+    {
+        int const dasiz = tilesiz[i].x * tilesiz[i].y;
+
+        if (dasiz <= 0 || waloff[i] || rottile[i].owner != -1 || bitmap_test(faketile, i))
+            continue;
+
+        if (used + bytes + dasiz > budget)
+        {
+            left++;
+            continue;
+        }
+
+        walock[i] = CACHE1D_UNLOCKED;
+        g_cache.allocateBlock(&waloff[i], dasiz, &walock[i]);
+
+        if (!waloff[i])
+        {
+            left++;
+            continue;
+        }
+
+        tileLoadData(i, dasiz, (char *)waloff[i]);
+        tilePostLoad(i);
+        bytes += dasiz;
+        count++;
+    }
+
+    LOG_F(INFO, "PS3: %d more tiles in memory (%d KB) in %u ms; cache %d of %d KB in use%s",
+          count, (int)(bytes >> 10), timerGetTicks() - t0, (int)((used + bytes) >> 10), g_vm_size >> 10,
+          left ? " (some didn't fit: those are read when first drawn)" : "");
+
+    return count;
+}
+#endif
+
 static void tilePostLoad(int16_t tilenume)
 {
 #if !defined DEBUG_TILESIZY_512 && !defined DEBUG_TILEOFFSETS

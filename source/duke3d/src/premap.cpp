@@ -536,6 +536,11 @@ void G_CacheMapData(void)
 
     Bmemset(gotpic, 0, sizeof(gotpic));
 
+#ifdef __PPU__
+    // Patch 55: the tiles the level didn't ask for, too (hard disk hitches).
+    tilePs3LoadAll();
+#endif
+
     LOG_F(INFO, "Cache time: %dms.", timerGetTicks() - cacheStartTime);
 }
 
